@@ -1,0 +1,9 @@
+# Editor temporary files
+*~
+.*~
+*.sw[op]
+.vscode/
+\#*#
+
+# Rust
+/target/

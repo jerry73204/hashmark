@@ -9,7 +9,7 @@ keywords = ["merkle", "hash", "diff", "serde", "change-detection"]
 categories = ["data-structures", "encoding"]
 
 [dependencies]
-serde = "1.0"
+serde = { version = "1.0", features = ["derive"] }
 thiserror = "1.0"
 bevy_reflect = "0.15"
 
@@ -21,4 +21,5 @@ name = "reflect"
 
 [dev-dependencies]
 serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
 bevy_reflect = "0.15"

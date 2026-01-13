@@ -1,8 +1,8 @@
-# hash-diff Features
+# hashmark Features
 
 ## Overview
 
-hash-diff is a Rust library for efficient change detection using Merkle tree hashing. It combines:
+hashmark is a Rust library for efficient change detection using Merkle tree hashing. It combines:
 
 - **Serde** for tree construction and field name tracking
 - **bevy_reflect** for runtime field reference access
@@ -15,7 +15,7 @@ Build a Merkle tree from any `Serialize` type:
 
 ```rust
 use serde::Serialize;
-use hash_diff::tree_hash;
+use hashmark::tree_hash;
 
 #[derive(Serialize)]
 struct User {
@@ -34,7 +34,7 @@ println!("Root digest: {}", merkle.digest);
 Compare two Merkle trees with early termination:
 
 ```rust
-use hash_diff::{tree_hash, merkle_diff, Diff};
+use hashmark::{tree_hash, merkle_diff, Diff};
 
 let m1 = tree_hash(&old_value)?;
 let m2 = tree_hash(&new_value)?;
@@ -66,7 +66,7 @@ Get actual references to changed fields:
 ```rust
 use serde::Serialize;
 use bevy_reflect::Reflect;
-use hash_diff::diff_reflect;
+use hashmark::diff_reflect;
 
 #[derive(Serialize, Reflect)]
 struct User {
@@ -169,7 +169,7 @@ struct MyType {
 ### Level 1: Merkle Diff (paths only)
 
 ```rust
-use hash_diff::{tree_hash, merkle_diff, Diff};
+use hashmark::{tree_hash, merkle_diff, Diff};
 
 // Requires: T: Serialize
 let changes = merkle_diff(&m1, &m2);
@@ -179,7 +179,7 @@ let changes = merkle_diff(&m1, &m2);
 ### Level 2: Reflect Diff (with references)
 
 ```rust
-use hash_diff::diff_reflect;
+use hashmark::diff_reflect;
 
 // Requires: T: Serialize + Reflect
 let changes = diff_reflect(&old, &new)?;
@@ -188,7 +188,7 @@ let changes = diff_reflect(&old, &new)?;
 
 ## Serde Attribute Support
 
-hash-diff respects serde attributes:
+hashmark respects serde attributes:
 
 ```rust
 #[derive(Serialize)]
@@ -229,7 +229,7 @@ struct User {
 
 ```toml
 [dependencies]
-hash-diff = "0.1"
+hashmark = "0.1"
 serde = { version = "1.0", features = ["derive"] }
 bevy_reflect = { version = "0.15", features = ["derive"] }  # for diff_reflect
 ```
@@ -239,7 +239,7 @@ bevy_reflect = { version = "0.15", features = ["derive"] }  # for diff_reflect
 ```rust
 use serde::Serialize;
 use bevy_reflect::Reflect;
-use hash_diff::{tree_hash, merkle_diff, diff_reflect, Diff, ChangeType};
+use hashmark::{tree_hash, merkle_diff, diff_reflect, Diff, ChangeType};
 
 #[derive(Serialize, Reflect)]
 struct Config {

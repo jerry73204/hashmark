@@ -9,7 +9,7 @@
 //! ```
 //! use serde::Serialize;
 //! use bevy_reflect::Reflect;
-//! use hash_diff::{diff_reflect, ChangeType};
+//! use hashmark::{diff_reflect, ChangeType};
 //!
 //! #[derive(Serialize, Reflect)]
 //! struct User {
@@ -53,7 +53,7 @@ use crate::serializer::tree_hash;
 /// ```
 /// use serde::Serialize;
 /// use bevy_reflect::Reflect;
-/// use hash_diff::diff_reflect;
+/// use hashmark::diff_reflect;
 ///
 /// #[derive(Serialize, Reflect)]
 /// struct Data { value: u32 }
@@ -103,7 +103,7 @@ pub struct ReflectedChange<'a> {
 /// ```
 /// use serde::Serialize;
 /// use bevy_reflect::Reflect;
-/// use hash_diff::{tree_hash, ChangeType};
+/// use hashmark::{tree_hash, ChangeType};
 ///
 /// #[derive(Serialize, Reflect)]
 /// struct Config {
@@ -173,7 +173,7 @@ pub struct LocalChange<'a> {
 /// ```
 /// use serde::Serialize;
 /// use bevy_reflect::Reflect;
-/// use hash_diff::{diff_reflect, ChangeType};
+/// use hashmark::{diff_reflect, ChangeType};
 ///
 /// #[derive(Serialize, Reflect)]
 /// struct Config {

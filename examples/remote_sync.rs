@@ -11,7 +11,7 @@
 //! - Field references allow processing only what changed
 
 use bevy_reflect::Reflect;
-use hash_diff::{tree_hash, ChangeType, Merkle};
+use hashmark::{tree_hash, ChangeType, Merkle};
 use serde::{Deserialize, Serialize};
 
 /// Configuration that needs to be synchronized between peers.

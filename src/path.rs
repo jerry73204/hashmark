@@ -62,7 +62,7 @@ impl FieldPath {
     /// # Examples
     ///
     /// ```
-    /// use hash_diff::{FieldPath, PathSegment};
+    /// use hashmark::{FieldPath, PathSegment};
     ///
     /// let path = FieldPath::new().field("address").field("city");
     /// assert_eq!(path.to_reflect_path(), ".address.city");

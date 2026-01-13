@@ -10,7 +10,7 @@
 //!
 //! ```
 //! use serde::Serialize;
-//! use hash_diff::{tree_hash, merkle_diff, Diff};
+//! use hashmark::{tree_hash, merkle_diff, Diff};
 //!
 //! #[derive(Serialize)]
 //! struct User {
@@ -39,7 +39,7 @@
 //! ```
 //! use serde::Serialize;
 //! use bevy_reflect::Reflect;
-//! use hash_diff::{diff_reflect, ChangeType};
+//! use hashmark::{diff_reflect, ChangeType};
 //!
 //! #[derive(Serialize, Reflect)]
 //! struct User {

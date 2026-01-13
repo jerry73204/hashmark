@@ -4,11 +4,11 @@ default:
 
 # Build the project
 build:
-    cargo build --workspace
+    cargo build --all-targets
 
 # Build in release mode
 build-release:
-    cargo build --workspace --release
+    cargo build --all-targets --release
 
 # Format code
 format:
@@ -20,15 +20,15 @@ format-check:
 
 # Run tests
 test:
-    cargo test --workspace
+    cargo test --all-targets
 
 # Run tests with output
 test-verbose:
-    cargo test --workspace -- --nocapture
+    cargo test --all-targets -- --nocapture
 
 # Run lints
 lint:
-    cargo clippy --workspace --all-targets -- -D warnings
+    cargo clippy --all-targets -- -D warnings
 
 # Clean build artifacts
 clean:

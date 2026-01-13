@@ -12,7 +12,7 @@ pub type Digest = u64;
 /// # Example
 ///
 /// ```
-/// use hash_diff::{tree_hash, Merkle};
+/// use hashmark::{tree_hash, Merkle};
 /// use serde_json;
 ///
 /// #[derive(serde::Serialize)]
@@ -217,7 +217,7 @@ impl Merkle {
     /// # Example
     ///
     /// ```
-    /// use hash_diff::tree_hash;
+    /// use hashmark::tree_hash;
     /// use serde::Serialize;
     ///
     /// #[derive(Serialize)]
@@ -248,7 +248,7 @@ impl Merkle {
     /// # Example
     ///
     /// ```
-    /// use hash_diff::{tree_hash, Diff};
+    /// use hashmark::{tree_hash, Diff};
     /// use serde::Serialize;
     ///
     /// #[derive(Serialize)]
@@ -278,7 +278,7 @@ impl Merkle {
     /// # Example
     ///
     /// ```
-    /// use hash_diff::{tree_hash, Diff};
+    /// use hashmark::{tree_hash, Diff};
     /// use serde::Serialize;
     ///
     /// #[derive(Serialize)]
@@ -323,7 +323,7 @@ impl Merkle {
     /// ```
     /// use serde::Serialize;
     /// use bevy_reflect::Reflect;
-    /// use hash_diff::{tree_hash, ChangeType};
+    /// use hashmark::{tree_hash, ChangeType};
     ///
     /// #[derive(Serialize, Reflect)]
     /// struct Config {

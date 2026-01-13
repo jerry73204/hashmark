@@ -7,7 +7,7 @@
 //! - Work with collections
 
 use bevy_reflect::Reflect;
-use hash_diff::{diff_reflect, ChangeType};
+use hashmark::{diff_reflect, ChangeType};
 use serde::Serialize;
 
 #[derive(Serialize, Reflect)]

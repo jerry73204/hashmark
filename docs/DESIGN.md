@@ -1,8 +1,8 @@
-# hash-diff Design
+# hashmark Design
 
 ## Overview
 
-hash-diff is a Rust library for efficient change detection using Merkle tree hashing, built on two foundations:
+hashmark is a Rust library for efficient change detection using Merkle tree hashing, built on two foundations:
 
 1. **Serde** - For tree construction and field name tracking via custom `Serializer`
 2. **bevy_reflect** - For runtime field access and reference retrieval
@@ -195,7 +195,7 @@ where
 ```rust
 use serde::Serialize;
 use bevy_reflect::Reflect;
-use hash_diff::{diff_reflect, ChangeType};
+use hashmark::{diff_reflect, ChangeType};
 
 #[derive(Serialize, Reflect)]
 struct User {
@@ -261,7 +261,7 @@ The library provides three levels of API:
 ### Level 1: Low-Level (Merkle only)
 
 ```rust
-use hash_diff::{tree_hash, merkle_diff, Diff};
+use hashmark::{tree_hash, merkle_diff, Diff};
 
 let m1 = tree_hash(&value1)?;
 let m2 = tree_hash(&value2)?;
@@ -282,7 +282,7 @@ match merkle_diff(&m1, &m2) {
 ### Level 2: Mid-Level (Path conversion)
 
 ```rust
-use hash_diff::{tree_hash, merkle_diff, Diff};
+use hashmark::{tree_hash, merkle_diff, Diff};
 use bevy_reflect::GetPath;
 
 let diff = merkle_diff(&m1, &m2);
@@ -304,7 +304,7 @@ if let Diff::Different(detail) = diff {
 ### Level 3: High-Level (diff_reflect)
 
 ```rust
-use hash_diff::diff_reflect;
+use hashmark::diff_reflect;
 
 let changes = diff_reflect(&old, &new)?;
 

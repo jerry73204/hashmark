@@ -1,4 +1,4 @@
-use hash_diff::{merkle_diff, tree_hash, ChangeType, Diff};
+use hashmark::{merkle_diff, tree_hash, ChangeType, Diff};
 use serde::Serialize;
 
 #[derive(Serialize)]

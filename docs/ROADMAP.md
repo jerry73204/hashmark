@@ -1,4 +1,4 @@
-# hash-diff Roadmap
+# hashmark Roadmap
 
 ## Completed Phases
 
@@ -14,7 +14,7 @@ The library has migrated from a custom `TreeHash` derive macro to a serde-based 
 **Current API:**
 ```rust
 use serde::Serialize;
-use hash_diff::{tree_hash, merkle_diff, Diff};
+use hashmark::{tree_hash, merkle_diff, Diff};
 
 #[derive(Serialize)]
 struct User {
@@ -43,14 +43,14 @@ Add runtime field reference access using bevy_reflect. This enables getting actu
 
 ### 6.1 Add bevy_reflect dependency
 
-- **File**: `hash-diff/Cargo.toml`
+- **File**: `hashmark/Cargo.toml`
 - **Tasks**:
   - [ ] Add `bevy_reflect = "0.15"` to dependencies
   - [ ] Update dev-dependencies for testing
 
 ### 6.2 Implement path conversion
 
-- **File**: `hash-diff/src/path.rs`
+- **File**: `hashmark/src/path.rs`
 - **Tasks**:
   - [ ] Add `to_reflect_path(&self) -> String` method to `FieldPath`
   - [ ] Handle `Field(name)` -> `.name`
@@ -61,7 +61,7 @@ Add runtime field reference access using bevy_reflect. This enables getting actu
 
 ### 6.3 Define ReflectedChange type
 
-- **File**: `hash-diff/src/reflect.rs` (new)
+- **File**: `hashmark/src/reflect.rs` (new)
 - **Tasks**:
   - [ ] Create `ReflectedChange<'a>` struct with:
     - `path: FieldPath`
@@ -72,7 +72,7 @@ Add runtime field reference access using bevy_reflect. This enables getting actu
 
 ### 6.4 Implement diff_reflect function
 
-- **File**: `hash-diff/src/reflect.rs`
+- **File**: `hashmark/src/reflect.rs`
 - **Tasks**:
   - [ ] Implement `diff_reflect<T: Serialize + Reflect>(old: &T, new: &T) -> Result<Vec<ReflectedChange>, TreeHashError>`
   - [ ] Build merkle trees via `tree_hash`
@@ -82,7 +82,7 @@ Add runtime field reference access using bevy_reflect. This enables getting actu
 
 ### 6.5 Export reflect module
 
-- **File**: `hash-diff/src/lib.rs`
+- **File**: `hashmark/src/lib.rs`
 - **Tasks**:
   - [ ] Add `mod reflect;`
   - [ ] Add `pub use reflect::{diff_reflect, ReflectedChange};`
@@ -90,7 +90,7 @@ Add runtime field reference access using bevy_reflect. This enables getting actu
 
 ### 6.6 Update error types
 
-- **File**: `hash-diff/src/error.rs`
+- **File**: `hashmark/src/error.rs`
 - **Tasks**:
   - [ ] Add `PathResolution(String)` variant to `TreeHashError`
   - [ ] Add `ReflectAccess { path: String, reason: String }` variant
@@ -100,7 +100,7 @@ Add runtime field reference access using bevy_reflect. This enables getting actu
 ```rust
 use serde::Serialize;
 use bevy_reflect::Reflect;
-use hash_diff::{diff_reflect, ChangeType};
+use hashmark::{diff_reflect, ChangeType};
 
 #[test]
 fn test_diff_reflect_basic() {
@@ -187,7 +187,7 @@ fn test_diff_reflect_no_changes() {
 
 #[test]
 fn test_path_to_reflect_path() {
-    use hash_diff::{FieldPath, PathSegment};
+    use hashmark::{FieldPath, PathSegment};
 
     // Field access
     let path = FieldPath::new(vec![PathSegment::Field("name".into())]);
@@ -295,7 +295,7 @@ fn test_diff_reflect_enum() {
 
 ### 7.1 Update crate documentation
 
-- **File**: `hash-diff/src/lib.rs`
+- **File**: `hashmark/src/lib.rs`
 - **Tasks**:
   - [ ] Update module-level docs with reflect examples
   - [ ] Document all public types and functions
@@ -303,7 +303,7 @@ fn test_diff_reflect_enum() {
 
 ### 7.2 Create reflect example
 
-- **File**: `hash-diff/examples/reflect.rs`
+- **File**: `hashmark/examples/reflect.rs`
 - **Tasks**:
   - [ ] Demonstrate `diff_reflect` usage
   - [ ] Show downcasting to concrete types
@@ -312,7 +312,7 @@ fn test_diff_reflect_enum() {
 
 ### 7.3 Update existing example
 
-- **File**: `hash-diff/examples/simple.rs`
+- **File**: `hashmark/examples/simple.rs`
 - **Tasks**:
   - [ ] Add `Reflect` derive to existing types
   - [ ] Demonstrate both `merkle_diff` and `diff_reflect`

@@ -2,165 +2,305 @@
 
 ## Overview
 
-hash-diff builds Merkle tree representations of Rust data structures, enabling efficient change detection by comparing hashes rather than deep equality checks.
+hash-diff is a Rust library for efficient change detection using Merkle tree hashing. It combines:
 
-## Core Concepts
+- **Serde** for tree construction and field name tracking
+- **bevy_reflect** for runtime field reference access
 
-### Merkle Tree Structure
+## Core Capabilities
 
-Each value produces a `Merkel` node containing:
-- **digest**: A `u64` hash summarizing the node and all its children
-- **node**: The structural representation of the data
+### 1. Merkle Tree Hashing
 
-### Node Types
+Build a Merkle tree from any `Serialize` type:
 
-| Node Type        | Description                         | Use Case                               |
-|------------------|-------------------------------------|----------------------------------------|
-| `Literal`        | Leaf node for primitives            | `u8`, `i32`, `u64`, etc.               |
-| `Str`            | Leaf node for strings               | `String`, `&str`                       |
-| `PrimitiveSlice` | Leaf node for byte/primitive arrays | `Vec<u8>`, `&[i32]`                    |
-| `Product`        | Internal node with ordered children | Structs (named, tuple, unit)           |
-| `Slice`          | Internal node with dynamic children | `Vec<T>`, `&[T]` for non-primitive `T` |
-| `Sum`            | Internal node for variants          | Enums                                  |
-| `Empty`          | Leaf node with no data              | Unit types                             |
+```rust
+use serde::Serialize;
+use hash_diff::tree_hash;
+
+#[derive(Serialize)]
+struct User {
+    name: String,
+    age: u32,
+}
+
+let user = User { name: "Alice".into(), age: 30 };
+let merkle = tree_hash(&user).unwrap();
+
+println!("Root digest: {}", merkle.digest);
+```
+
+### 2. Efficient Diff Detection
+
+Compare two Merkle trees with early termination:
+
+```rust
+use hash_diff::{tree_hash, merkle_diff, Diff};
+
+let m1 = tree_hash(&old_value)?;
+let m2 = tree_hash(&new_value)?;
+
+match merkle_diff(&m1, &m2) {
+    Diff::Same => println!("No changes"),
+    Diff::Different(detail) => {
+        for (path, change_type) in detail.changed_paths() {
+            println!("{}: {:?}", path, change_type);
+        }
+    }
+}
+```
+
+### 3. Human-Readable Paths
+
+Changes are reported with field names, not indices:
+
+```
+address.city: Modified
+address.zip: Modified
+tags[2]: Added
+```
+
+### 4. Field Reference Access (via bevy_reflect)
+
+Get actual references to changed fields:
+
+```rust
+use serde::Serialize;
+use bevy_reflect::Reflect;
+use hash_diff::diff_reflect;
+
+#[derive(Serialize, Reflect)]
+struct User {
+    name: String,
+    age: u32,
+}
+
+let old = User { name: "Alice".into(), age: 30 };
+let new = User { name: "Alice".into(), age: 31 };
+
+let changes = diff_reflect(&old, &new)?;
+
+for change in changes {
+    println!("Changed: {}", change.path);
+
+    // Access actual values
+    if let Some(old_val) = &change.old {
+        if let Some(age) = old_val.try_downcast_ref::<u32>() {
+            println!("  Old value: {}", age);
+        }
+    }
+}
+```
+
+## Node Types
+
+The Merkle tree uses these node types:
+
+| Node Type | Description | Example |
+|-----------|-------------|---------|
+| `Leaf` | Primitive values | `u32`, `i64`, `bool`, `String` |
+| `Struct` | Named fields | `struct User { name: String }` |
+| `Seq` | Ordered elements | `Vec<T>`, arrays |
+| `Enum` | Variant + data | `enum Status { Active, Inactive }` |
+| `Map` | Key-value pairs | `HashMap<K, V>` |
+| `Unit` | Unit type | `()` |
+| `None` | Option::None | `None` |
+
+## Change Types
+
+The diff algorithm detects these change types:
+
+| Change Type | Description |
+|-------------|-------------|
+| `Modified` | Value changed (same type) |
+| `Added` | New element in sequence |
+| `Removed` | Element removed from sequence |
+| `VariantChanged` | Enum variant changed |
+| `TypeChanged` | Incompatible type change |
 
 ## Supported Types
 
 ### Primitives
 
-All integer types are supported as leaf nodes:
-
-```rust
-u8, u16, u32, u64, u128
-i8, i16, i32, i64, i128
-```
+All standard numeric types:
+- Unsigned: `u8`, `u16`, `u32`, `u64`, `u128`, `usize`
+- Signed: `i8`, `i16`, `i32`, `i64`, `i128`, `isize`
+- Float: `f32`, `f64`
+- Other: `bool`, `char`
 
 ### Strings
 
-```rust
-String
-&str
-```
+- `String`
+- `&str`
 
 ### Collections
 
-**Primitive slices** (hashed as a single leaf):
+- `Vec<T>`
+- `[T; N]` (arrays)
+- `HashMap<K, V>` / `BTreeMap<K, V>`
+- `HashSet<T>` / `BTreeSet<T>`
+
+### Option and Result
+
+- `Option<T>`
+- `Result<T, E>`
+
+### Custom Types
+
+Any type implementing `Serialize`:
+
 ```rust
-Vec<u8>, &[u8]
-Vec<i32>, &[i32]
-// ... any Vec<T> or &[T] where T is a primitive
+#[derive(Serialize)]
+struct MyType {
+    field: String,
+}
 ```
 
-**Non-primitive slices** (each element becomes a child node):
+For field reference access, also derive `Reflect`:
+
 ```rust
-Vec<MyStruct>
-&[ComplexType]
+#[derive(Serialize, Reflect)]
+struct MyType {
+    field: String,
+}
 ```
 
-### Structs
+## API Levels
 
-Derive `TreeHash` on any struct:
+### Level 1: Merkle Diff (paths only)
 
 ```rust
-#[derive(TreeHash)]
-struct NamedFields {
-    id: u32,
+use hash_diff::{tree_hash, merkle_diff, Diff};
+
+// Requires: T: Serialize
+let changes = merkle_diff(&m1, &m2);
+// Returns: Diff with string paths
+```
+
+### Level 2: Reflect Diff (with references)
+
+```rust
+use hash_diff::diff_reflect;
+
+// Requires: T: Serialize + Reflect
+let changes = diff_reflect(&old, &new)?;
+// Returns: Vec<ReflectedChange> with &dyn PartialReflect
+```
+
+## Serde Attribute Support
+
+hash-diff respects serde attributes:
+
+```rust
+#[derive(Serialize)]
+struct User {
+    #[serde(rename = "user_name")]
     name: String,
+
+    #[serde(skip)]
+    internal_id: u64,
+
+    #[serde(default)]
+    tags: Vec<String>,
 }
-
-#[derive(TreeHash)]
-struct TupleFields(u32, String);
-
-#[derive(TreeHash)]
-struct Unit;
 ```
 
-### Enums
+## Performance
 
-Derive `TreeHash` on enums with any variant type:
+### Diff Algorithm Complexity
+
+- **Best case**: O(1) - Root digests match, no recursion needed
+- **Worst case**: O(n) - All nodes differ, full tree traversal
+
+### Memory Usage
+
+- Merkle tree stores field names for readable diffs
+- Digests are `u64` (8 bytes per node)
+
+### When to Use Each API
+
+| Use Case | API | Why |
+|----------|-----|-----|
+| Simple change detection | `merkle_diff` | Lower overhead |
+| Need field references | `diff_reflect` | Access actual values |
+| Performance critical | `merkle_diff` | No reflect overhead |
+| Value inspection | `diff_reflect` | Downcast to concrete types |
+
+## Dependencies
+
+```toml
+[dependencies]
+hash-diff = "0.1"
+serde = { version = "1.0", features = ["derive"] }
+bevy_reflect = { version = "0.15", features = ["derive"] }  # for diff_reflect
+```
+
+## Example: Complete Workflow
 
 ```rust
-#[derive(TreeHash)]
-enum Message {
-    // Unit variant
-    Ping,
+use serde::Serialize;
+use bevy_reflect::Reflect;
+use hash_diff::{tree_hash, merkle_diff, diff_reflect, Diff, ChangeType};
 
-    // Tuple variant
-    Text(String),
+#[derive(Serialize, Reflect)]
+struct Config {
+    database_url: String,
+    max_connections: u32,
+    features: Vec<String>,
+}
 
-    // Struct variant
-    Data { id: u32, payload: Vec<u8> },
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let old_config = Config {
+        database_url: "postgres://localhost/db".into(),
+        max_connections: 10,
+        features: vec!["auth".into(), "logging".into()],
+    };
+
+    let new_config = Config {
+        database_url: "postgres://localhost/db".into(),
+        max_connections: 20,  // Changed
+        features: vec!["auth".into(), "logging".into(), "metrics".into()],  // Added
+    };
+
+    // Option 1: Just detect changes (paths only)
+    let m1 = tree_hash(&old_config)?;
+    let m2 = tree_hash(&new_config)?;
+
+    if let Diff::Different(detail) = merkle_diff(&m1, &m2) {
+        println!("Changes detected:");
+        for (path, change_type) in detail.changed_paths() {
+            println!("  {}: {:?}", path, change_type);
+        }
+    }
+
+    // Option 2: Get field references
+    let changes = diff_reflect(&old_config, &new_config)?;
+
+    println!("\nDetailed changes:");
+    for change in &changes {
+        match change.change_type {
+            ChangeType::Modified => {
+                println!("Modified: {}", change.path);
+                // Access old and new values
+            }
+            ChangeType::Added => {
+                println!("Added: {}", change.path);
+                // Access new value only
+            }
+            _ => {}
+        }
+    }
+
+    Ok(())
 }
 ```
 
-## TreeHash Trait
-
-```rust
-pub trait TreeHash {
-    /// Build the Merkle tree structure (without computing hashes)
-    fn build_merkel(&self) -> Merkel;
-
-    /// Compute hashes for all nodes in the tree
-    fn tree_hash<B>(&self, merkel: &mut Merkel, build_hasher: &B)
-    where
-        B: BuildHasher;
-}
+Output:
 ```
+Changes detected:
+  max_connections: Modified
+  features[2]: Added
 
-### Usage Pattern
-
-```rust
-use hash_diff::TreeHash;
-use std::hash::{BuildHasherDefault, DefaultHasher};
-
-#[derive(TreeHash)]
-struct Data {
-    value: u32,
-    name: String,
-}
-
-fn main() {
-    let data = Data { value: 42, name: "test".into() };
-
-    // 1. Build the tree structure
-    let mut merkle = data.build_merkel();
-
-    // 2. Compute hashes
-    let hasher: BuildHasherDefault<DefaultHasher> = Default::default();
-    data.tree_hash(&mut merkle, &hasher);
-
-    // 3. Use the root digest for comparison
-    println!("Root hash: {}", merkle.digest);
-}
+Detailed changes:
+Modified: max_connections
+Added: features[2]
 ```
-
-## Diff Algorithm
-
-Compare two Merkle trees to find what changed:
-
-```rust
-use hash_diff::{merkel_diff, Diff};
-
-let diff = merkel_diff(&old_merkle, &new_merkle);
-
-match diff {
-    Diff::Same => println!("No changes"),
-    Diff::Different(detail) => println!("Changed: {:?}", detail),
-}
-```
-
-### Diff Results
-
-| DiffDetail                           | Meaning                                  |
-|--------------------------------------|------------------------------------------|
-| `Value`                              | Leaf value changed                       |
-| `Fields(Vec<(usize, Diff)>)`         | Struct field(s) changed (with indices)   |
-| `Variant { ... }`                    | Enum discriminant or inner value changed |
-| `Slice { added, removed, modified }` | Slice elements changed                   |
-
-### Performance
-
-The diff algorithm provides early termination:
-- If root hashes match, return `Same` immediately (O(1))
-- Only recurse into subtrees where hashes differ
-- Best case: O(1), Worst case: O(n) where n = number of nodes

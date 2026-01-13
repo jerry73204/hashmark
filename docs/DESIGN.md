@@ -1,174 +1,191 @@
-# Serde-based Tree Hash Design
+# hash-diff Design
 
 ## Overview
 
-Instead of a custom `TreeHash` derive macro, we can build the Merkle tree by implementing a custom serde `Serializer`. This leverages serde's existing traversal infrastructure.
+hash-diff is a Rust library for efficient change detection using Merkle tree hashing, built on two foundations:
+
+1. **Serde** - For tree construction and field name tracking via custom `Serializer`
+2. **bevy_reflect** - For runtime field access and reference retrieval
+
+This combination enables both identifying *what* changed (via serde-based diff) and accessing *references* to the changed fields (via bevy_reflect).
 
 ## Architecture
 
 ```
-┌─────────────────┐     ┌──────────────────────┐     ┌─────────────┐
-│ #[derive(       │     │  TreeHashSerializer  │     │   Merkel    │
-│   Serialize     │ ──► │  (impl Serializer)   │ ──► │   Tree      │
-│ )]              │     │                      │     │             │
-└─────────────────┘     └──────────────────────┘     └─────────────┘
+┌──────────────────────────────────────────────────────────────────────────┐
+│                              User Types                                   │
+│                  #[derive(Serialize, Reflect)]                           │
+└──────────────────────────────────────────────────────────────────────────┘
+                    │                              │
+                    ▼                              ▼
+┌──────────────────────────────┐    ┌──────────────────────────────────────┐
+│     TreeHashSerializer       │    │         bevy_reflect                  │
+│     (impl Serializer)        │    │         GetPath trait                 │
+│                              │    │                                       │
+│  • Builds Merkle tree        │    │  • Runtime field access               │
+│  • Captures field names      │    │  • Path-based traversal               │
+│  • Computes digests          │    │  • Type-erased references             │
+└──────────────────────────────┘    └──────────────────────────────────────┘
+                    │                              │
+                    ▼                              │
+┌──────────────────────────────┐                   │
+│        merkle_diff()         │                   │
+│                              │                   │
+│  • Compares two trees        │                   │
+│  • Returns changed paths     │                   │
+│  • Early termination on      │                   │
+│    matching digests          │                   │
+└──────────────────────────────┘                   │
+                    │                              │
+                    ▼                              ▼
+┌──────────────────────────────────────────────────────────────────────────┐
+│                          diff_reflect()                                   │
+│                                                                           │
+│  • Combines merkle diff with reflect access                              │
+│  • Returns ReflectedChange with actual field references                  │
+│  • Enables: "what changed" + "get me the reference"                      │
+└──────────────────────────────────────────────────────────────────────────┘
 ```
 
-## Key Components
+## Core Components
 
-### 1. TreeHashSerializer
+### 1. Merkle Tree via Serde Serializer
 
-A custom `serde::Serializer` that builds a Merkle tree instead of producing bytes.
+A custom `serde::Serializer` builds the Merkle tree instead of producing bytes:
 
 ```rust
-use serde::{ser, Serialize};
-
-pub struct TreeHashSerializer<H: BuildHasher> {
-    hasher: H,
-}
-
-impl<H: BuildHasher> ser::Serializer for TreeHashSerializer<H> {
-    type Ok = Merkel;
-    type Error = TreeHashError;
-
-    // For structs - track field names
-    type SerializeStruct = StructSerializer<H>;
-    type SerializeSeq = SeqSerializer<H>;
-    // ... etc
-
-    fn serialize_bool(self, v: bool) -> Result<Merkel, Self::Error> {
-        Ok(Merkel {
-            digest: self.hasher.hash_one(v),
-            node: Node::Leaf(LeafType::Bool),
-        })
-    }
-
-    fn serialize_struct(
-        self,
-        name: &'static str,
-        len: usize,
-    ) -> Result<Self::SerializeStruct, Self::Error> {
-        Ok(StructSerializer {
-            hasher: self.hasher,
-            name: name.to_string(),
-            fields: Vec::with_capacity(len),
-        })
-    }
-
-    // ... implement all serialize_* methods
+pub fn tree_hash<T: Serialize>(value: &T) -> Result<Merkle, TreeHashError> {
+    value.serialize(TreeHashSerializer::new())
 }
 ```
 
-### 2. Field Path Tracking
+The serializer captures:
+- **Digests**: Hash values for change detection
+- **Structure**: Node types (Struct, Seq, Enum, Map, Leaf)
+- **Field names**: For human-readable diff output
 
-Track the path to each field for better diff output:
+### 2. Node Types
 
 ```rust
-#[derive(Debug, Clone)]
+pub enum Node {
+    Leaf(LeafType),           // Primitives, strings
+    Struct(StructNode),       // Named fields: { name: "Alice", age: 30 }
+    Seq(SeqNode),             // Ordered elements: [a, b, c]
+    Enum(EnumNode),           // Variant + optional data
+    Map(MapNode),             // Key-value pairs
+    Unit,                     // ()
+    None,                     // Option::None
+}
+
+pub struct StructNode {
+    pub name: String,                    // Type name
+    pub fields: Vec<(String, Merkle)>,   // (field_name, merkle)
+}
+```
+
+### 3. Field Path System
+
+Paths track the location of changes:
+
+```rust
 pub struct FieldPath {
     segments: Vec<PathSegment>,
 }
 
-#[derive(Debug, Clone)]
 pub enum PathSegment {
-    Field(String),      // Struct field: "name"
-    Index(usize),       // Array/Vec index: [0]
+    Field(String),      // Struct field: "address"
+    Index(usize),       // Array index: [0]
     Variant(String),    // Enum variant: "Some"
-    MapKey(String),     // Map key: {"key"}
+    MapKey(String),     // Map key: {"user_id"}
 }
 
-impl Display for FieldPath {
-    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        // Output: "user.addresses[0].city"
-        for (i, seg) in self.segments.iter().enumerate() {
-            match seg {
-                PathSegment::Field(name) => {
-                    if i > 0 { write!(f, ".")?; }
-                    write!(f, "{}", name)?;
-                }
-                PathSegment::Index(idx) => write!(f, "[{}]", idx)?,
-                PathSegment::Variant(name) => {
-                    if i > 0 { write!(f, ".")?; }
-                    write!(f, "{}", name)?;
-                }
-                PathSegment::MapKey(key) => write!(f, "{{{}}}", key)?,
+// Display: "user.address.city" or "items[2].name"
+```
+
+### 4. Path Conversion to bevy_reflect
+
+Bridge between our path format and bevy_reflect's syntax:
+
+```rust
+impl FieldPath {
+    /// Convert to bevy_reflect path string
+    ///
+    /// Examples:
+    ///   Field("name")     -> ".name"
+    ///   Index(0)          -> "[0]"
+    ///   Variant("Some")   -> ".0"  (tuple variant access)
+    ///   Field + Index     -> ".items[0]"
+    pub fn to_reflect_path(&self) -> String;
+}
+```
+
+### 5. Reflected Change Type
+
+The result of diffing with field reference access:
+
+```rust
+/// A detected change with references to actual field values
+pub struct ReflectedChange<'a> {
+    /// Path to the changed field (e.g., "address.city")
+    pub path: FieldPath,
+
+    /// Type of change (Modified, Added, Removed, etc.)
+    pub change_type: ChangeType,
+
+    /// Reference to old value (None if Added)
+    pub old: Option<&'a dyn PartialReflect>,
+
+    /// Reference to new value (None if Removed)
+    pub new: Option<&'a dyn PartialReflect>,
+}
+```
+
+### 6. Main API: diff_reflect
+
+```rust
+use bevy_reflect::Reflect;
+use serde::Serialize;
+
+/// Diff two values and return references to changed fields
+///
+/// This combines:
+/// 1. Serde serialization for tree building
+/// 2. Merkle diff for change detection
+/// 3. bevy_reflect for field reference access
+pub fn diff_reflect<'a, T>(
+    old: &'a T,
+    new: &'a T,
+) -> Result<Vec<ReflectedChange<'a>>, TreeHashError>
+where
+    T: Serialize + Reflect,
+{
+    // 1. Build merkle trees
+    let m_old = tree_hash(old)?;
+    let m_new = tree_hash(new)?;
+
+    // 2. Find changes
+    match merkle_diff(&m_old, &m_new) {
+        Diff::Same => Ok(vec![]),
+        Diff::Different(detail) => {
+            let mut changes = Vec::new();
+
+            // 3. For each changed path, get references
+            for (path, change_type) in detail.changed_paths() {
+                let reflect_path = path.to_reflect_path();
+
+                let old_ref = old.reflect_path(&reflect_path).ok();
+                let new_ref = new.reflect_path(&reflect_path).ok();
+
+                changes.push(ReflectedChange {
+                    path,
+                    change_type,
+                    old: old_ref,
+                    new: new_ref,
+                });
             }
+
+            Ok(changes)
         }
-        Ok(())
-    }
-}
-```
-
-### 3. Enhanced Merkel Node
-
-Store field names in the tree for diff reporting:
-
-```rust
-#[derive(Debug, Clone)]
-pub struct Merkel {
-    pub digest: Digest,
-    pub node: Node,
-}
-
-#[derive(Debug, Clone)]
-pub enum Node {
-    Leaf(LeafType),
-    Struct(StructNode),
-    Seq(SeqNode),
-    Enum(EnumNode),
-    Map(MapNode),
-}
-
-#[derive(Debug, Clone)]
-pub struct StructNode {
-    pub name: String,
-    pub fields: Vec<(String, Merkel)>,  // (field_name, merkle)
-}
-
-#[derive(Debug, Clone)]
-pub struct EnumNode {
-    pub name: String,
-    pub variant: String,
-    pub data: Option<Box<Merkel>>,
-}
-```
-
-### 4. Enhanced Diff Output
-
-With field names, diffs become much more readable:
-
-```rust
-#[derive(Debug, Clone)]
-pub enum DiffDetail {
-    Value,
-    Struct {
-        changed_fields: Vec<(String, Diff)>,  // ("name", diff)
-    },
-    Seq {
-        added: Vec<usize>,
-        removed: Vec<usize>,
-        modified: Vec<(usize, Diff)>,
-    },
-    Enum {
-        old_variant: String,
-        new_variant: String,
-        inner: Option<Box<Diff>>,
-    },
-    Map {
-        added_keys: Vec<String>,
-        removed_keys: Vec<String>,
-        modified: Vec<(String, Diff)>,
-    },
-}
-
-// Pretty printing
-impl Diff {
-    pub fn paths(&self) -> Vec<(FieldPath, ChangeType)> {
-        // Returns: [
-        //   ("user.name", Changed),
-        //   ("user.addresses[0].city", Changed),
-        //   ("user.tags[2]", Added),
-        // ]
     }
 }
 ```
@@ -177,110 +194,196 @@ impl Diff {
 
 ```rust
 use serde::Serialize;
-use hash_diff_serde::{tree_hash, diff, Diff};
+use bevy_reflect::Reflect;
+use hash_diff::{diff_reflect, ChangeType};
 
-#[derive(Serialize)]
+#[derive(Serialize, Reflect)]
 struct User {
-    id: u64,
     name: String,
+    email: String,
     address: Address,
-    tags: Vec<String>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Reflect)]
 struct Address {
     city: String,
     zip: String,
 }
 
-fn main() {
-    let user1 = User {
-        id: 1,
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let old = User {
         name: "Alice".into(),
+        email: "alice@old.com".into(),
         address: Address { city: "NYC".into(), zip: "10001".into() },
-        tags: vec!["admin".into()],
     };
 
-    let user2 = User {
-        id: 1,
+    let new = User {
         name: "Alice".into(),
+        email: "alice@new.com".into(),
         address: Address { city: "LA".into(), zip: "90001".into() },
-        tags: vec!["admin".into(), "active".into()],
     };
 
-    let m1 = tree_hash(&user1)?;
-    let m2 = tree_hash(&user2)?;
+    let changes = diff_reflect(&old, &new)?;
 
-    let diff = diff(&m1, &m2);
+    for change in &changes {
+        println!("Changed: {} ({:?})", change.path, change.change_type);
 
-    // Pretty output:
-    // Changed: address.city ("NYC" -> "LA")
-    // Changed: address.zip ("10001" -> "90001")
-    // Added: tags[1] ("active")
+        // Access actual values via PartialReflect
+        if let (Some(old_val), Some(new_val)) = (&change.old, &change.new) {
+            // Downcast to concrete type
+            if let (Some(old_str), Some(new_str)) = (
+                old_val.try_downcast_ref::<String>(),
+                new_val.try_downcast_ref::<String>()
+            ) {
+                println!("  \"{}\" -> \"{}\"", old_str, new_str);
+            }
+        }
+    }
 
-    for (path, change) in diff.paths() {
-        println!("{}: {:?}", path, change);
+    Ok(())
+}
+```
+
+Output:
+```
+Changed: email (Modified)
+  "alice@old.com" -> "alice@new.com"
+Changed: address.city (Modified)
+  "NYC" -> "LA"
+Changed: address.zip (Modified)
+  "10001" -> "90001"
+```
+
+## API Layers
+
+The library provides three levels of API:
+
+### Level 1: Low-Level (Merkle only)
+
+```rust
+use hash_diff::{tree_hash, merkle_diff, Diff};
+
+let m1 = tree_hash(&value1)?;
+let m2 = tree_hash(&value2)?;
+
+match merkle_diff(&m1, &m2) {
+    Diff::Same => { /* no changes */ }
+    Diff::Different(detail) => {
+        for (path, change_type) in detail.changed_paths() {
+            println!("{}: {:?}", path, change_type);
+        }
     }
 }
 ```
 
-## Implementation Plan
+**Requirements**: `T: Serialize`
+**Returns**: Changed paths as strings
 
-### Phase 1: Core Serializer
-- [ ] Implement `TreeHashSerializer` with all `serialize_*` methods
-- [ ] Handle primitives, strings, bytes
-- [ ] Implement `SerializeStruct` for structs
-- [ ] Implement `SerializeSeq` for sequences
+### Level 2: Mid-Level (Path conversion)
 
-### Phase 2: Complex Types
-- [ ] Implement `SerializeMap` for maps
-- [ ] Implement `SerializeTupleVariant`, `SerializeStructVariant` for enums
-- [ ] Handle newtype wrappers
-- [ ] Handle `Option<T>`
+```rust
+use hash_diff::{tree_hash, merkle_diff, Diff};
+use bevy_reflect::GetPath;
 
-### Phase 3: Field Path Tracking
-- [ ] Add `FieldPath` type
-- [ ] Track paths during serialization
-- [ ] Store paths in Merkel nodes
+let diff = merkle_diff(&m1, &m2);
+if let Diff::Different(detail) = diff {
+    for (path, _) in detail.changed_paths() {
+        // Convert to bevy_reflect path
+        let reflect_path = path.to_reflect_path();
 
-### Phase 4: Enhanced Diff
-- [ ] Update diff algorithm for named fields
-- [ ] Implement `paths()` method for flattened output
-- [ ] Add pretty-printing for diffs
+        // Manual field access
+        let old_val = old.reflect_path(&reflect_path).ok();
+        let new_val = new.reflect_path(&reflect_path).ok();
+    }
+}
+```
 
-### Phase 5: Serde Attribute Support
-- [ ] Handle `#[serde(skip)]`
-- [ ] Handle `#[serde(rename = "...")]`
-- [ ] Handle `#[serde(flatten)]`
-- [ ] Handle `#[serde(with = "...")]`
+**Requirements**: `T: Serialize + Reflect`
+**Returns**: Custom handling of references
 
-## Comparison: Custom Derive vs Serde
+### Level 3: High-Level (diff_reflect)
 
-| Feature | Custom Derive | Serde-based |
-|---------|--------------|-------------|
-| Setup | `#[derive(TreeHash)]` | `#[derive(Serialize)]` |
-| Field names in diff | No (indices only) | Yes |
-| Existing ecosystem | New | Leverages serde |
-| Custom types | Implement trait | Implement Serialize |
-| Skip fields | Custom attribute | `#[serde(skip)]` |
-| Rename fields | Custom attribute | `#[serde(rename)]` |
-| Flatten | Not supported | `#[serde(flatten)]` |
-| Performance | Direct | Small overhead |
+```rust
+use hash_diff::diff_reflect;
 
-## Potential Challenges
+let changes = diff_reflect(&old, &new)?;
 
-1. **Serde Data Model Limitations**: Serde's data model is designed for serialization, not hashing. Some edge cases may need special handling.
+for change in changes {
+    // Full access to path, change type, and references
+    println!("{}: {:?}", change.path, change.change_type);
+    // change.old: Option<&dyn PartialReflect>
+    // change.new: Option<&dyn PartialReflect>
+}
+```
 
-2. **Hash Stability**: Need to ensure consistent ordering for maps (serde doesn't guarantee order).
+**Requirements**: `T: Serialize + Reflect`
+**Returns**: Complete change information with references
 
-3. **Recursive Types**: Need to handle `Box<Self>` and similar patterns.
+## Path Format Mapping
 
-4. **Performance**: One extra layer of abstraction compared to direct implementation.
+| Our Format | bevy_reflect Format | Example |
+|------------|---------------------|---------|
+| `Field("name")` | `.name` | Struct field |
+| `Index(0)` | `[0]` | Vec/Array element |
+| `Field + Index` | `.items[0]` | Nested access |
+| `Variant("Some")` | `.0` | Enum variant field |
+| `MapKey("id")` | (not directly supported) | Map access |
 
-## Alternative: Hybrid Approach
+## Error Handling
 
-Keep both implementations:
-- `hash-diff` - Current lightweight derive macro
-- `hash-diff-serde` - Serde-based with field names
+```rust
+#[derive(Debug, thiserror::Error)]
+pub enum TreeHashError {
+    #[error("Serialization error: {0}")]
+    Serialization(String),
 
-Users can choose based on their needs.
+    #[error("Path resolution failed: {0}")]
+    PathResolution(String),
+
+    #[error("Type mismatch at path {path}: expected {expected}, found {found}")]
+    TypeMismatch {
+        path: String,
+        expected: String,
+        found: String,
+    },
+}
+```
+
+## Design Decisions
+
+### Why Serde + bevy_reflect?
+
+| Approach | Pros | Cons |
+|----------|------|------|
+| Serde only | Ubiquitous, no extra deps | No field references |
+| bevy_reflect only | Full reflection | Less common, no diff |
+| Combined | Best of both | Two derive macros |
+
+The combined approach provides:
+- **Serde**: Efficient tree building, field name capture, wide adoption
+- **bevy_reflect**: Runtime field access, type-erased references
+
+### Why Built-in (not optional)?
+
+Making bevy_reflect built-in rather than a feature flag:
+1. **Simpler API**: One way to do things
+2. **Better documentation**: All examples work out of the box
+3. **Type coherence**: Avoids conditional trait implementations
+4. **User experience**: No confusion about when to enable features
+
+## Dependencies
+
+```toml
+[dependencies]
+serde = "1.0"
+bevy_reflect = "0.15"
+thiserror = "1.0"
+```
+
+## Performance Considerations
+
+1. **Merkle diff**: O(1) best case (matching digests), O(n) worst case
+2. **Reflect access**: Small runtime cost for dynamic dispatch
+3. **Memory**: Merkle tree stores field names (small overhead)
+
+For performance-critical paths where reflection isn't needed, use the low-level `merkle_diff` API directly.

@@ -43,14 +43,14 @@ Add runtime field reference access using bevy_reflect. This enables getting actu
 
 ### 6.1 Add bevy_reflect dependency
 
-- **File**: `hashmark/Cargo.toml`
+- **File**: `Cargo.toml`
 - **Tasks**:
   - [ ] Add `bevy_reflect = "0.15"` to dependencies
   - [ ] Update dev-dependencies for testing
 
 ### 6.2 Implement path conversion
 
-- **File**: `hashmark/src/path.rs`
+- **File**: `src/path.rs`
 - **Tasks**:
   - [ ] Add `to_reflect_path(&self) -> String` method to `FieldPath`
   - [ ] Handle `Field(name)` -> `.name`
@@ -61,7 +61,7 @@ Add runtime field reference access using bevy_reflect. This enables getting actu
 
 ### 6.3 Define ReflectedChange type
 
-- **File**: `hashmark/src/reflect.rs` (new)
+- **File**: `src/reflect.rs` (new)
 - **Tasks**:
   - [ ] Create `ReflectedChange<'a>` struct with:
     - `path: FieldPath`
@@ -72,7 +72,7 @@ Add runtime field reference access using bevy_reflect. This enables getting actu
 
 ### 6.4 Implement diff_reflect function
 
-- **File**: `hashmark/src/reflect.rs`
+- **File**: `src/reflect.rs`
 - **Tasks**:
   - [ ] Implement `diff_reflect<T: Serialize + Reflect>(old: &T, new: &T) -> Result<Vec<ReflectedChange>, TreeHashError>`
   - [ ] Build merkle trees via `tree_hash`
@@ -82,7 +82,7 @@ Add runtime field reference access using bevy_reflect. This enables getting actu
 
 ### 6.5 Export reflect module
 
-- **File**: `hashmark/src/lib.rs`
+- **File**: `src/lib.rs`
 - **Tasks**:
   - [ ] Add `mod reflect;`
   - [ ] Add `pub use reflect::{diff_reflect, ReflectedChange};`
@@ -90,7 +90,7 @@ Add runtime field reference access using bevy_reflect. This enables getting actu
 
 ### 6.6 Update error types
 
-- **File**: `hashmark/src/error.rs`
+- **File**: `src/error.rs`
 - **Tasks**:
   - [ ] Add `PathResolution(String)` variant to `TreeHashError`
   - [ ] Add `ReflectAccess { path: String, reason: String }` variant
@@ -295,7 +295,7 @@ fn test_diff_reflect_enum() {
 
 ### 7.1 Update crate documentation
 
-- **File**: `hashmark/src/lib.rs`
+- **File**: `src/lib.rs`
 - **Tasks**:
   - [ ] Update module-level docs with reflect examples
   - [ ] Document all public types and functions
@@ -303,7 +303,7 @@ fn test_diff_reflect_enum() {
 
 ### 7.2 Create reflect example
 
-- **File**: `hashmark/examples/reflect.rs`
+- **File**: `examples/reflect.rs`
 - **Tasks**:
   - [ ] Demonstrate `diff_reflect` usage
   - [ ] Show downcasting to concrete types
@@ -312,7 +312,7 @@ fn test_diff_reflect_enum() {
 
 ### 7.3 Update existing example
 
-- **File**: `hashmark/examples/simple.rs`
+- **File**: `examples/simple.rs`
 - **Tasks**:
   - [ ] Add `Reflect` derive to existing types
   - [ ] Demonstrate both `merkle_diff` and `diff_reflect`

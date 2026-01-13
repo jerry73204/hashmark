@@ -21,18 +21,18 @@ just example reflect # Run the reflect example
 ## Architecture
 
 ```
-hashmark/
-├── src/
-│   ├── lib.rs        # Public exports and crate docs
-│   ├── serializer.rs # Serde Serializer that builds Merkle trees
-│   ├── merkle.rs     # Merkle tree types (Node, Digest, etc.)
-│   ├── diff.rs       # Diff algorithm (merkle_diff)
-│   ├── path.rs       # FieldPath for tracking change locations
-│   ├── reflect.rs    # bevy_reflect integration (diff_reflect)
-│   └── error.rs      # Error types
-└── examples/
-    ├── simple.rs     # Basic usage with merkle_diff
-    └── reflect.rs    # Advanced usage with diff_reflect
+src/
+├── lib.rs        # Public exports and crate docs
+├── serializer.rs # Serde Serializer that builds Merkle trees
+├── merkle.rs     # Merkle tree types (Node, Digest, etc.)
+├── diff.rs       # Diff algorithm (merkle_diff)
+├── path.rs       # FieldPath for tracking change locations
+├── reflect.rs    # bevy_reflect integration (diff_reflect)
+└── error.rs      # Error types
+examples/
+├── simple.rs     # Basic usage with merkle_diff
+├── reflect.rs    # Advanced usage with diff_reflect
+└── remote_sync.rs # Distributed sync with Merkle trees
 ```
 
 ## Key Types
@@ -62,7 +62,7 @@ let changes = diff_reflect(&old, &new)?;
 
 Tests are in each module's `#[cfg(test)]` block. Run with:
 ```bash
-cargo test --workspace
+cargo test
 ```
 
 Doc tests validate examples in documentation.

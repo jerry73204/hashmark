@@ -78,7 +78,7 @@ pub use diff::{merkle_diff, ChangeType, Diff, DiffDetail};
 pub use error::TreeHashError;
 pub use merkle::{Digest, EnumNode, LeafType, MapNode, Merkle, Node, SeqNode, StructNode};
 pub use path::{FieldPath, PathSegment};
-pub use reflect::{diff_reflect, ReflectedChange};
+pub use reflect::{diff_reflect, LocalChange, ReflectedChange};
 pub use serializer::tree_hash;
 
 // Re-export bevy_reflect types for convenience

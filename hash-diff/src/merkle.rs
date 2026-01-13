@@ -308,6 +308,89 @@ impl Merkle {
         let data_merkle = crate::serializer::tree_hash(data)?;
         Ok(crate::diff::merkle_diff(self, &data_merkle))
     }
+
+    /// Compare local data against this Merkle tree and get references to local fields.
+    ///
+    /// This is useful when you receive a Merkle tree from a remote peer and want to:
+    /// 1. Find what changed compared to your local data
+    /// 2. Access the actual local field values for those changes
+    ///
+    /// Unlike [`diff_reflect`](crate::diff_reflect), this only provides references to
+    /// local fields since the remote data is not available (only its Merkle tree).
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use serde::Serialize;
+    /// use bevy_reflect::Reflect;
+    /// use hash_diff::{tree_hash, ChangeType};
+    ///
+    /// #[derive(Serialize, Reflect)]
+    /// struct Config {
+    ///     port: u16,
+    ///     debug: bool,
+    /// }
+    ///
+    /// // Simulate receiving a Merkle tree from remote peer
+    /// let remote = Config { port: 8080, debug: false };
+    /// let remote_merkle = tree_hash(&remote).unwrap();
+    /// // In practice: let remote_merkle: Merkle = serde_json::from_str(&received)?;
+    ///
+    /// // Compare against local data
+    /// let local = Config { port: 9000, debug: false };
+    /// let changes = remote_merkle.diff_with_data_reflect(&local).unwrap();
+    ///
+    /// for change in &changes {
+    ///     println!("Changed: {}", change.path);
+    ///     if let Some(val) = &change.local {
+    ///         if let Some(port) = val.try_downcast_ref::<u16>() {
+    ///             println!("  Local port: {}", port);
+    ///         }
+    ///     }
+    /// }
+    /// ```
+    pub fn diff_with_data_reflect<'a, T>(
+        &self,
+        local: &'a T,
+    ) -> Result<Vec<crate::reflect::LocalChange<'a>>, crate::error::TreeHashError>
+    where
+        T: serde::Serialize + bevy_reflect::Reflect,
+    {
+        use crate::diff::{merkle_diff, ChangeType, Diff};
+        use crate::reflect::LocalChange;
+        use bevy_reflect::GetPath;
+
+        // Build merkle tree from local data
+        let local_merkle = crate::serializer::tree_hash(local)?;
+
+        // Compare: self (remote) vs local_merkle
+        match merkle_diff(self, &local_merkle) {
+            Diff::Same => Ok(vec![]),
+            Diff::Different(detail) => {
+                let mut changes = Vec::new();
+
+                for (path, change_type) in detail.changed_paths() {
+                    let reflect_path = path.to_reflect_path();
+
+                    // Get reference to local field
+                    // For "Removed" (exists in remote, not local), local will be None
+                    let local_ref = if !matches!(change_type, ChangeType::Removed) {
+                        local.reflect_path(reflect_path.as_str()).ok()
+                    } else {
+                        None
+                    };
+
+                    changes.push(LocalChange {
+                        path,
+                        change_type,
+                        local: local_ref,
+                    });
+                }
+
+                Ok(changes)
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -447,5 +530,92 @@ mod tests {
         let diff = received.diff(&m2);
 
         assert!(matches!(diff, Diff::Different(_)));
+    }
+
+    // Tests for diff_with_data_reflect
+    #[derive(serde::Serialize, bevy_reflect::Reflect)]
+    struct ReflectData {
+        name: String,
+        count: u32,
+    }
+
+    #[test]
+    fn test_diff_with_data_reflect_basic() {
+        let remote = ReflectData {
+            name: "remote".into(),
+            count: 10,
+        };
+        let local = ReflectData {
+            name: "local".into(),
+            count: 10,
+        };
+
+        let remote_merkle = tree_hash(&remote).unwrap();
+        let changes = remote_merkle.diff_with_data_reflect(&local).unwrap();
+
+        assert_eq!(changes.len(), 1);
+        assert_eq!(changes[0].path.to_string(), "name");
+
+        // Should have reference to local value
+        let local_val = changes[0].local.unwrap();
+        assert_eq!(local_val.try_downcast_ref::<String>().unwrap(), "local");
+    }
+
+    #[test]
+    fn test_diff_with_data_reflect_no_changes() {
+        let data = ReflectData {
+            name: "same".into(),
+            count: 42,
+        };
+
+        let merkle = tree_hash(&data).unwrap();
+        let changes = merkle.diff_with_data_reflect(&data).unwrap();
+
+        assert!(changes.is_empty());
+    }
+
+    #[test]
+    fn test_diff_with_data_reflect_multiple_changes() {
+        let remote = ReflectData {
+            name: "remote".into(),
+            count: 100,
+        };
+        let local = ReflectData {
+            name: "local".into(),
+            count: 200,
+        };
+
+        let remote_merkle = tree_hash(&remote).unwrap();
+        let changes = remote_merkle.diff_with_data_reflect(&local).unwrap();
+
+        assert_eq!(changes.len(), 2);
+
+        // Check we can access both local values
+        for change in &changes {
+            assert!(change.local.is_some());
+        }
+    }
+
+    #[test]
+    fn test_diff_with_data_reflect_from_deserialized() {
+        let remote = ReflectData {
+            name: "remote".into(),
+            count: 50,
+        };
+        let local = ReflectData {
+            name: "local".into(),
+            count: 50,
+        };
+
+        // Simulate receiving merkle over network
+        let remote_merkle = tree_hash(&remote).unwrap();
+        let json = serde_json::to_string(&remote_merkle).unwrap();
+        let received: Merkle = serde_json::from_str(&json).unwrap();
+
+        // Should work with deserialized merkle
+        let changes = received.diff_with_data_reflect(&local).unwrap();
+
+        assert_eq!(changes.len(), 1);
+        assert_eq!(changes[0].path.to_string(), "name");
     }
 }

@@ -93,6 +93,57 @@ pub struct ReflectedChange<'a> {
     pub new: Option<&'a dyn PartialReflect>,
 }
 
+/// A change detected when comparing local data against a remote Merkle tree.
+///
+/// Unlike [`ReflectedChange`], this only contains a reference to the local field
+/// since the remote data is not available (only its Merkle tree).
+///
+/// # Example
+///
+/// ```
+/// use serde::Serialize;
+/// use bevy_reflect::Reflect;
+/// use hash_diff::{tree_hash, ChangeType};
+///
+/// #[derive(Serialize, Reflect)]
+/// struct Config {
+///     port: u16,
+///     host: String,
+/// }
+///
+/// // Remote peer sends their Merkle tree (not the actual data)
+/// let remote_config = Config { port: 8080, host: "server.com".into() };
+/// let remote_merkle = tree_hash(&remote_config).unwrap();
+///
+/// // Compare against local data and get references
+/// let local_config = Config { port: 9000, host: "server.com".into() };
+/// let changes = remote_merkle.diff_with_data_reflect(&local_config).unwrap();
+///
+/// for change in &changes {
+///     println!("Changed: {} ({:?})", change.path, change.change_type);
+///     if let Some(local_val) = &change.local {
+///         if let Some(port) = local_val.try_downcast_ref::<u16>() {
+///             println!("  Local value: {}", port);
+///         }
+///     }
+/// }
+/// ```
+#[derive(Debug)]
+pub struct LocalChange<'a> {
+    /// The path to the changed field (e.g., "address.city").
+    pub path: FieldPath,
+
+    /// The type of change detected.
+    pub change_type: ChangeType,
+
+    /// Reference to the local field value, if available.
+    ///
+    /// This will be `None` for:
+    /// - Fields that exist in remote but not locally (Added from remote's perspective)
+    /// - Fields that couldn't be resolved via reflection
+    pub local: Option<&'a dyn PartialReflect>,
+}
+
 /// Diff two values and return references to changed fields.
 ///
 /// This function combines three operations:

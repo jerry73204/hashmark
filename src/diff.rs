@@ -1,5 +1,7 @@
-use crate::merkle::{Merkle, Node};
-use crate::path::{FieldPath, PathSegment};
+use crate::{
+    merkle::{Merkle, Node},
+    path::{FieldPath, PathSegment},
+};
 
 /// Result of comparing two Merkle trees.
 #[derive(Debug, Clone, PartialEq)]

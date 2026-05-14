@@ -7,9 +7,9 @@
 //! # Example
 //!
 //! ```
-//! use serde::Serialize;
 //! use bevy_reflect::Reflect;
 //! use hashmark::{diff_reflect, ChangeType};
+//! use serde::Serialize;
 //!
 //! #[derive(Serialize, Reflect)]
 //! struct User {
@@ -17,8 +17,14 @@
 //!     age: u32,
 //! }
 //!
-//! let old = User { name: "Alice".into(), age: 30 };
-//! let new = User { name: "Alice".into(), age: 31 };
+//! let old = User {
+//!     name: "Alice".into(),
+//!     age: 30,
+//! };
+//! let new = User {
+//!     name: "Alice".into(),
+//!     age: 31,
+//! };
 //!
 //! let changes = diff_reflect(&old, &new).unwrap();
 //!
@@ -30,10 +36,12 @@
 use bevy_reflect::{GetPath, PartialReflect, Reflect};
 use serde::Serialize;
 
-use crate::diff::{merkle_diff, ChangeType, Diff};
-use crate::error::TreeHashError;
-use crate::path::FieldPath;
-use crate::serializer::tree_hash;
+use crate::{
+    diff::{merkle_diff, ChangeType, Diff},
+    error::TreeHashError,
+    path::FieldPath,
+    serializer::tree_hash,
+};
 
 /// A detected change with references to the actual field values.
 ///
@@ -51,12 +59,14 @@ use crate::serializer::tree_hash;
 /// # Example
 ///
 /// ```
-/// use serde::Serialize;
 /// use bevy_reflect::Reflect;
 /// use hashmark::diff_reflect;
+/// use serde::Serialize;
 ///
 /// #[derive(Serialize, Reflect)]
-/// struct Data { value: u32 }
+/// struct Data {
+///     value: u32,
+/// }
 ///
 /// let old = Data { value: 1 };
 /// let new = Data { value: 2 };
@@ -101,9 +111,9 @@ pub struct ReflectedChange<'a> {
 /// # Example
 ///
 /// ```
-/// use serde::Serialize;
 /// use bevy_reflect::Reflect;
 /// use hashmark::{tree_hash, ChangeType};
+/// use serde::Serialize;
 ///
 /// #[derive(Serialize, Reflect)]
 /// struct Config {
@@ -112,11 +122,17 @@ pub struct ReflectedChange<'a> {
 /// }
 ///
 /// // Remote peer sends their Merkle tree (not the actual data)
-/// let remote_config = Config { port: 8080, host: "server.com".into() };
+/// let remote_config = Config {
+///     port: 8080,
+///     host: "server.com".into(),
+/// };
 /// let remote_merkle = tree_hash(&remote_config).unwrap();
 ///
 /// // Compare against local data and get references
-/// let local_config = Config { port: 9000, host: "server.com".into() };
+/// let local_config = Config {
+///     port: 9000,
+///     host: "server.com".into(),
+/// };
 /// let changes = remote_merkle.diff_with_data_reflect(&local_config).unwrap();
 ///
 /// for change in &changes {
@@ -171,9 +187,9 @@ pub struct LocalChange<'a> {
 /// # Example
 ///
 /// ```
-/// use serde::Serialize;
 /// use bevy_reflect::Reflect;
 /// use hashmark::{diff_reflect, ChangeType};
+/// use serde::Serialize;
 ///
 /// #[derive(Serialize, Reflect)]
 /// struct Config {
@@ -181,8 +197,14 @@ pub struct LocalChange<'a> {
 ///     host: String,
 /// }
 ///
-/// let old = Config { port: 8080, host: "localhost".into() };
-/// let new = Config { port: 9000, host: "localhost".into() };
+/// let old = Config {
+///     port: 8080,
+///     host: "localhost".into(),
+/// };
+/// let new = Config {
+///     port: 9000,
+///     host: "localhost".into(),
+/// };
 ///
 /// let changes = diff_reflect(&old, &new).unwrap();
 ///

@@ -1,5 +1,7 @@
-use crate::error::TreeHashError;
-use crate::merkle::{LeafType, Merkle};
+use crate::{
+    error::TreeHashError,
+    merkle::{LeafType, Merkle},
+};
 use serde::{ser, Serialize};
 
 /// Compute the Merkle tree hash of a value.

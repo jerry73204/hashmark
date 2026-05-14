@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
-use std::collections::hash_map::DefaultHasher;
-use std::hash::{Hash, Hasher};
+use std::{
+    collections::hash_map::DefaultHasher,
+    hash::{Hash, Hasher},
+};
 
 pub type Digest = u64;
 
@@ -16,7 +18,9 @@ pub type Digest = u64;
 /// use serde_json;
 ///
 /// #[derive(serde::Serialize)]
-/// struct Data { value: u32 }
+/// struct Data {
+///     value: u32,
+/// }
 ///
 /// let data = Data { value: 42 };
 /// let merkle = tree_hash(&data).unwrap();
@@ -221,7 +225,9 @@ impl Merkle {
     /// use serde::Serialize;
     ///
     /// #[derive(Serialize)]
-    /// struct Data { value: u32 }
+    /// struct Data {
+    ///     value: u32,
+    /// }
     ///
     /// let data = Data { value: 42 };
     /// let merkle = tree_hash(&data).unwrap();
@@ -252,7 +258,9 @@ impl Merkle {
     /// use serde::Serialize;
     ///
     /// #[derive(Serialize)]
-    /// struct Data { value: u32 }
+    /// struct Data {
+    ///     value: u32,
+    /// }
     ///
     /// let m1 = tree_hash(&Data { value: 1 }).unwrap();
     /// let m2 = tree_hash(&Data { value: 2 }).unwrap();
@@ -282,14 +290,23 @@ impl Merkle {
     /// use serde::Serialize;
     ///
     /// #[derive(Serialize)]
-    /// struct Config { port: u16, host: String }
+    /// struct Config {
+    ///     port: u16,
+    ///     host: String,
+    /// }
     ///
     /// // Remote peer sends their Merkle tree
-    /// let remote_config = Config { port: 8080, host: "remote.com".into() };
+    /// let remote_config = Config {
+    ///     port: 8080,
+    ///     host: "remote.com".into(),
+    /// };
     /// let remote_merkle = tree_hash(&remote_config).unwrap();
     ///
     /// // Compare against local data
-    /// let local_config = Config { port: 9000, host: "remote.com".into() };
+    /// let local_config = Config {
+    ///     port: 9000,
+    ///     host: "remote.com".into(),
+    /// };
     /// let diff = remote_merkle.diff_with_data(&local_config).unwrap();
     ///
     /// match diff {
@@ -321,9 +338,9 @@ impl Merkle {
     /// # Example
     ///
     /// ```
-    /// use serde::Serialize;
     /// use bevy_reflect::Reflect;
     /// use hashmark::{tree_hash, ChangeType};
+    /// use serde::Serialize;
     ///
     /// #[derive(Serialize, Reflect)]
     /// struct Config {
@@ -332,12 +349,18 @@ impl Merkle {
     /// }
     ///
     /// // Simulate receiving a Merkle tree from remote peer
-    /// let remote = Config { port: 8080, debug: false };
+    /// let remote = Config {
+    ///     port: 8080,
+    ///     debug: false,
+    /// };
     /// let remote_merkle = tree_hash(&remote).unwrap();
     /// // In practice: let remote_merkle: Merkle = serde_json::from_str(&received)?;
     ///
     /// // Compare against local data
-    /// let local = Config { port: 9000, debug: false };
+    /// let local = Config {
+    ///     port: 9000,
+    ///     debug: false,
+    /// };
     /// let changes = remote_merkle.diff_with_data_reflect(&local).unwrap();
     ///
     /// for change in &changes {
@@ -356,8 +379,10 @@ impl Merkle {
     where
         T: serde::Serialize + bevy_reflect::Reflect,
     {
-        use crate::diff::{merkle_diff, ChangeType, Diff};
-        use crate::reflect::LocalChange;
+        use crate::{
+            diff::{merkle_diff, ChangeType, Diff},
+            reflect::LocalChange,
+        };
         use bevy_reflect::GetPath;
 
         // Build merkle tree from local data
@@ -396,8 +421,7 @@ impl Merkle {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::diff::Diff;
-    use crate::serializer::tree_hash;
+    use crate::{diff::Diff, serializer::tree_hash};
 
     #[derive(serde::Serialize, serde::Deserialize)]
     struct TestData {

@@ -9,8 +9,8 @@
 //! # Basic Example (Path-based diff)
 //!
 //! ```
+//! use hashmark::{merkle_diff, tree_hash, Diff};
 //! use serde::Serialize;
-//! use hashmark::{tree_hash, merkle_diff, Diff};
 //!
 //! #[derive(Serialize)]
 //! struct User {
@@ -18,8 +18,14 @@
 //!     age: u32,
 //! }
 //!
-//! let user1 = User { name: "Alice".into(), age: 30 };
-//! let user2 = User { name: "Alice".into(), age: 31 };
+//! let user1 = User {
+//!     name: "Alice".into(),
+//!     age: 30,
+//! };
+//! let user2 = User {
+//!     name: "Alice".into(),
+//!     age: 31,
+//! };
 //!
 //! let m1 = tree_hash(&user1).unwrap();
 //! let m2 = tree_hash(&user2).unwrap();
@@ -37,9 +43,9 @@
 //! # Advanced Example (With field references)
 //!
 //! ```
-//! use serde::Serialize;
 //! use bevy_reflect::Reflect;
 //! use hashmark::{diff_reflect, ChangeType};
+//! use serde::Serialize;
 //!
 //! #[derive(Serialize, Reflect)]
 //! struct User {
@@ -47,8 +53,14 @@
 //!     age: u32,
 //! }
 //!
-//! let old = User { name: "Alice".into(), age: 30 };
-//! let new = User { name: "Alice".into(), age: 31 };
+//! let old = User {
+//!     name: "Alice".into(),
+//!     age: 30,
+//! };
+//! let new = User {
+//!     name: "Alice".into(),
+//!     age: 31,
+//! };
 //!
 //! let changes = diff_reflect(&old, &new).unwrap();
 //!
@@ -59,7 +71,7 @@
 //!     if let (Some(old_val), Some(new_val)) = (&change.old, &change.new) {
 //!         if let (Some(old_n), Some(new_n)) = (
 //!             old_val.try_downcast_ref::<u32>(),
-//!             new_val.try_downcast_ref::<u32>()
+//!             new_val.try_downcast_ref::<u32>(),
 //!         ) {
 //!             println!("  {} -> {}", old_n, new_n);
 //!         }
